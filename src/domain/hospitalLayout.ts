@@ -48,6 +48,24 @@ function createFloorWaypoints(floor: 1 | 2): WaypointNode[] {
       landmarkJa: floor === 1 ? '総合案内 北側' : '円形ラウンジ 北側',
       kind: 'rotunda',
     },
+    {
+      id: `${p}_rotunda_nw`,
+      floor,
+      x: -3.8,
+      z: 9.8,
+      landmarkEn: floor === 1 ? 'Payment Machines & Lobby NW' : '2F Sky Lounge NW',
+      landmarkJa: floor === 1 ? '自動精算機前' : '円形ラウンジ 北西',
+      kind: 'rotunda',
+    },
+    {
+      id: `${p}_rotunda_ne`,
+      floor,
+      x: 3.8,
+      z: 9.8,
+      landmarkEn: floor === 1 ? 'Sakura Café & Lobby NE' : '2F Sky Lounge NE',
+      landmarkJa: floor === 1 ? 'さくらカフェ北側' : '円形ラウンジ 北東',
+      kind: 'rotunda',
+    },
 
     // South Avenue (z = 6)
     {
@@ -76,6 +94,15 @@ function createFloorWaypoints(floor: 1 | 2): WaypointNode[] {
       landmarkEn: 'South Central-West Junction',
       landmarkJa: '南中央西 交差点',
       kind: 'junction',
+    },
+    {
+      id: `${p}_sa_cw_mid`,
+      floor,
+      x: -4.2,
+      z: 6,
+      landmarkEn: floor === 1 ? 'Main Hallway West (Lobby Exit)' : '2F Main Hallway West',
+      landmarkJa: floor === 1 ? '1F 中央通路 西' : '2F 中央通路 西',
+      kind: 'corridor',
     },
     {
       id: `${p}_sa_c`,
@@ -362,14 +389,19 @@ function createFloorEdges(floor: 1 | 2): WaypointEdge[] {
     // Rotunda ring around central desk / lounge island
     [`${p}_entrance`, `${p}_rotunda_w`],
     [`${p}_entrance`, `${p}_rotunda_e`],
-    [`${p}_rotunda_w`, `${p}_rotunda_n`],
-    [`${p}_rotunda_e`, `${p}_rotunda_n`],
+    [`${p}_rotunda_w`, `${p}_rotunda_nw`],
+    [`${p}_rotunda_nw`, `${p}_rotunda_n`],
+    [`${p}_rotunda_nw`, `${p}_sa_cw_mid`],
+    [`${p}_rotunda_e`, `${p}_rotunda_ne`],
+    [`${p}_rotunda_ne`, `${p}_rotunda_n`],
+    [`${p}_rotunda_ne`, `${p}_sa_esc_up`],
     [`${p}_rotunda_n`, `${p}_sa_c`],
 
     // South Avenue chain
     [`${p}_sa_fw`, `${p}_sa_w1`],
     [`${p}_sa_w1`, `${p}_sa_cw`],
-    [`${p}_sa_cw`, `${p}_sa_c`],
+    [`${p}_sa_cw`, `${p}_sa_cw_mid`],
+    [`${p}_sa_cw_mid`, `${p}_sa_c`],
     [`${p}_sa_c`, `${p}_sa_esc_up`],
     [`${p}_sa_esc_up`, `${p}_sa_esc_down`],
     [`${p}_sa_esc_down`, `${p}_sa_ce`],

@@ -113,23 +113,32 @@ export class TeacherRouteService {
     let i = 1;
 
     // Smooth natural rotunda summary when starting at 1F Main Entrance or 2F Sky Lounge
-    if (
-      (preset.waypointId === 'f1_entrance' || preset.waypointId === 'f2_entrance') &&
-      rawPath.length >= 4 &&
-      rawPath[3]?.nodeId.endsWith('_sa_c')
-    ) {
-      const lobbyMidNameEn =
-        startNode.floor === 1 ? 'the General Information desk' : 'the Sky Lounge sofas';
-      const lobbyMidNameJa = startNode.floor === 1 ? '総合案内' : '円形ラウンジ';
-      steps.push({
-        floor: startNode.floor,
-        waypointId: rawPath[3].nodeId,
-        instructionEn: `Go across the lobby and go past ${lobbyMidNameEn} to the main corridor.`,
-        instructionJa: `ロビーを横切って、${lobbyMidNameJa}を通り過ぎて中央廊下へ進みます。`,
-        kind: 'move',
-      });
-      currentYaw = 0; // facing North (-Z) into South Avenue
-      i = 4;
+    if (preset.waypointId === 'f1_entrance' || preset.waypointId === 'f2_entrance') {
+      const exitIdx = rawPath.findIndex(
+        (entry, idx) =>
+          idx >= 1 &&
+          idx <= 4 &&
+          (entry.nodeId.endsWith('_sa_c') ||
+            entry.nodeId.endsWith('_sa_cw_mid') ||
+            entry.nodeId.endsWith('_sa_esc_up'))
+      );
+      if (exitIdx !== -1) {
+        const exitNode = rawPath[exitIdx];
+        if (exitNode) {
+          const lobbyMidNameEn =
+            startNode.floor === 1 ? 'the General Information desk' : 'the Sky Lounge sofas';
+          const lobbyMidNameJa = startNode.floor === 1 ? '総合案内' : '円形ラウンジ';
+          steps.push({
+            floor: startNode.floor,
+            waypointId: exitNode.nodeId,
+            instructionEn: `Go across the lobby and go past ${lobbyMidNameEn} to the main corridor.`,
+            instructionJa: `ロビーを横切って、${lobbyMidNameJa}を通り過ぎて中央廊下へ進みます。`,
+            kind: 'move',
+          });
+          currentYaw = 0; // facing North (-Z) into South Avenue
+          i = exitIdx + 1;
+        }
+      }
     }
 
     let cornersPassedOnStraight = 0;
