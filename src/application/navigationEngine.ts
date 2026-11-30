@@ -235,10 +235,93 @@ export class NavigationEngine {
 
   quickTurn(direction: 'left' | 'right' | 'around'): void {
     if (this.phase !== 'IDLE' && this.phase !== 'ELEVATOR_CAB_SELECT') return;
-    const delta =
-      direction === 'left' ? Math.PI / 2 : direction === 'right' ? -Math.PI / 2 : Math.PI;
-    this.startLookSnap(normalizeAngle(this.pose.yaw + delta), 0);
+
+    const currentYaw = this.pose.yaw;
+    const cardinalAxes = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+
+    // Collect exact pathway yaws from current waypoint (hallways + escalators/elevators/stairs)
+    const pathwayYaws: number[] = [];
+    if (this.phase === 'IDLE') {
+      const current = this.graph.getWaypoint(this.currentWaypointId);
+      for (const n of this.graph.getDirectWalkNeighbors(this.currentWaypointId)) {
+        pathwayYaws.push(yawFromDelta(n.x - current.x, n.z - current.z));
+      }
+      if (current.transportId) {
+        const elev = this.layout.elevators.find((e) => e.id === current.transportId);
+        if (elev) {
+          pathwayYaws.push(normalizeAngle(facingToYaw(elev.facing) + Math.PI));
+        }
+        const esc = this.layout.escalators.find((e) => e.id === current.transportId);
+        if (esc) {
+          pathwayYaws.push(esc.exitYaw);
+        }
+        const stair = this.layout.stairs.find((s) => s.id === current.transportId);
+        if (stair) {
+          pathwayYaws.push(normalizeAngle(facingToYaw(stair.facing) + Math.PI));
+        }
+      }
+    }
+
+    const targetYaw =
+      direction === 'around'
+        ? this.pickNearestAroundYaw(currentYaw, pathwayYaws, cardinalAxes)
+        : this.pickNearestTurnYaw(direction, currentYaw, pathwayYaws, cardinalAxes);
+
+    this.startLookSnap(targetYaw, 0);
     this.audio.playTap();
+  }
+
+  private pickNearestTurnYaw(
+    direction: 'left' | 'right',
+    currentYaw: number,
+    pathwayYaws: number[],
+    cardinalAxes: number[]
+  ): number {
+    // Small 8° deadzone so already-aligned views advance to the next pathway rather than staying put
+    const minAngle = 0.14;
+    const maxAngle = 2.35; // ~135°
+    const sign = direction === 'left' ? 1 : -1;
+
+    const findBestInPool = (pool: number[]): number | null => {
+      let bestYaw: number | null = null;
+      let smallestAbsDelta = Infinity;
+      for (const candidate of pool) {
+        const delta = normalizeAngle(candidate - currentYaw);
+        if (delta * sign > minAngle && Math.abs(delta) <= maxAngle) {
+          if (Math.abs(delta) < smallestAbsDelta) {
+            smallestAbsDelta = Math.abs(delta);
+            bestYaw = candidate;
+          }
+        }
+      }
+      return bestYaw;
+    };
+
+    // Prefer snapping to an actual hallway/escalator pathway; fall back to cardinal 90° grid (e.g. side doors or inside cab)
+    return (
+      findBestInPool(pathwayYaws) ??
+      findBestInPool(cardinalAxes) ??
+      normalizeAngle(currentYaw + sign * (Math.PI / 2))
+    );
+  }
+
+  private pickNearestAroundYaw(
+    currentYaw: number,
+    pathwayYaws: number[],
+    cardinalAxes: number[]
+  ): number {
+    const idealOpposite = normalizeAngle(currentYaw + Math.PI);
+    const pool = pathwayYaws.length > 0 ? pathwayYaws : cardinalAxes;
+    let bestYaw = idealOpposite;
+    let smallestDiff = Infinity;
+    for (const candidate of pool) {
+      const diff = Math.abs(normalizeAngle(candidate - idealOpposite));
+      if (diff < smallestDiff && diff < 1.1) {
+        smallestDiff = diff;
+        bestYaw = candidate;
+      }
+    }
+    return bestYaw;
   }
 
   /**
